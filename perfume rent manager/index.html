@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إكسل تفاعلي — إدارة وتحليل إيجارات أفرع العطور 2027</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <!-- Top Bar -->
+  <header class="bg-[#1B365D] text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">نظام إدارة وتحليل إيجارات أفرع العطور — 2027</h1>
+        <p class="text-xs sm:text-sm text-slate-200 mt-0.5">جدول تفاعلي مباشر: عدّل أي رقم أو اضغط «تم التسديد» للتحديث الفوري</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnAddRow" type="button" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg shadow transition cursor-pointer">
+          + إضافة دفعة
+        </button>
+        <button id="btnExportCsv" type="button" class="bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg shadow transition cursor-pointer">
+          تصدير CSV
+        </button>
+        <button id="btnReset" type="button" class="bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition cursor-pointer">
+          استعادة الافتراضي
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">إجمالي المطلوب (2027)</div>
+        <div id="kpiRequired" class="text-2xl font-extrabold text-[#1B365D] mt-1">$0</div>
+        <div class="text-[11px] text-slate-400 mt-1">مجموع الالتزامات المجدولة</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">إجمالي المحقق / المدفوع</div>
+        <div id="kpiAchieved" class="text-2xl font-extrabold text-emerald-600 mt-1">$0</div>
+        <div class="text-[11px] text-slate-400 mt-1">المبالغ المسددة أو المجمّعة</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">إجمالي المتبقي</div>
+        <div id="kpiRemaining" class="text-2xl font-extrabold text-rose-600 mt-1">$0</div>
+        <div class="text-[11px] text-slate-400 mt-1">المطلوب ناقص المحقق</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">نسبة التحقيق الكلية</div>
+        <div id="kpiPercent" class="text-2xl font-extrabold text-sky-700 mt-1">0.0%</div>
+        <div class="w-full bg-slate-200 rounded-full h-2 mt-2 overflow-hidden">
+          <div id="kpiBar" class="bg-sky-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sheet Tabs -->
+    <nav class="flex flex-wrap gap-2 border-b border-slate-300 pb-2" aria-label="أوراق العمل">
+      <button type="button" data-tab="payments" class="tab-btn px-4 py-2 rounded-t-lg text-sm font-bold bg-[#1B365D] text-white shadow-sm cursor-pointer">
+        جدول الدفعات (تعديل مباشر)
+      </button>
+      <button type="button" data-tab="monthly" class="tab-btn px-4 py-2 rounded-t-lg text-sm font-bold bg-white text-slate-600 hover:bg-slate-200 border border-slate-200 cursor-pointer">
+        التحليل الشهري والنسب
+      </button>
+      <button type="button" data-tab="branches" class="tab-btn px-4 py-2 rounded-t-lg text-sm font-bold bg-white text-slate-600 hover:bg-slate-200 border border-slate-200 cursor-pointer">
+        ملخص الأفرع والعقود
+      </button>
+    </nav>
+
+    <!-- Tab 1: Payments Editable Grid -->
+    <section id="tab-payments" class="tab-panel bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs font-bold text-slate-600" for="filterBranch">تصفية حسب الفرع:</label>
+          <select id="filterBranch" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+            <option value="ALL">جميع الأفرع</option>
+            <option value="ترانس">ترانس</option>
+            <option value="الحضارة">الحضارة</option>
+            <option value="الدبلان">الدبلان</option>
+            <option value="الغوطة">الغوطة</option>
+          </select>
+          <label class="text-xs font-bold text-slate-600 mr-2" for="filterMonth">الشهر:</label>
+          <select id="filterMonth" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+            <option value="ALL">كل الأشهر</option>
+            <option value="1">يناير (1)</option>
+            <option value="2">فبراير (2)</option>
+            <option value="3">مارس (3)</option>
+            <option value="4">أبريل (4)</option>
+            <option value="5">مايو (5)</option>
+            <option value="6">يونيو (6)</option>
+            <option value="7">يوليو (7)</option>
+            <option value="8">أغسطس (8)</option>
+            <option value="9">سبتمبر (9)</option>
+            <option value="10">أكتوبر (10)</option>
+            <option value="11">نوفمبر (11)</option>
+            <option value="12">ديسمبر (12)</option>
+          </select>
+        </div>
+        <span class="text-xs text-slate-500">تُحفظ تعديلاتك تلقائياً في المتصفح</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs sm:text-sm text-right border-collapse">
+          <thead class="bg-[#1B365D] text-white">
+            <tr>
+              <th class="p-2.5 border-l border-slate-600">الفرع</th>
+              <th class="p-2.5 border-l border-slate-600">تاريخ الاستحقاق</th>
+              <th class="p-2.5 border-l border-slate-600">البيان</th>
+              <th class="p-2.5 border-l border-slate-600">المطلوب ($)</th>
+              <th class="p-2.5 border-l border-slate-600">المحقق ($)</th>
+              <th class="p-2.5 border-l border-slate-600">المتبقي ($)</th>
+              <th class="p-2.5 border-l border-slate-600">نسبة التحقيق</th>
+              <th class="p-2.5 border-l border-slate-600">الحالة</th>
+              <th class="p-2.5 border-l border-slate-600">ملاحظات</th>
+              <th class="p-2.5 text-center">إجراء سريع</th>
+            </tr>
+          </thead>
+          <tbody id="paymentsBody" class="divide-y divide-slate-200"></tbody>
+          <tfoot class="bg-sky-50 font-bold text-slate-900 border-t-2 border-[#1B365D]">
+            <tr>
+              <td class="p-2.5" colspan="3">الإجمالي (للصفوف الظاهرة)</td>
+              <td id="footReq" class="p-2.5 font-extrabold">$0</td>
+              <td id="footAch" class="p-2.5 font-extrabold text-emerald-700">$0</td>
+              <td id="footRem" class="p-2.5 font-extrabold text-rose-700">$0</td>
+              <td id="footPct" class="p-2.5 font-extrabold text-sky-800">0.0%</td>
+              <td colspan="3" class="p-2.5"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 2: Monthly Analysis & Chart -->
+    <section id="tab-monthly" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200">
+          <h2 class="text-base font-bold text-[#1B365D]">ملخص الالتزامات ونسبة المحقق شهرياً (2027)</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-right border-collapse">
+            <thead class="bg-[#1B365D] text-white">
+              <tr>
+                <th class="p-2.5">الشهر</th>
+                <th class="p-2.5">الأفرع المستحقة</th>
+                <th class="p-2.5">المطلوب ($)</th>
+                <th class="p-2.5">المحقق ($)</th>
+                <th class="p-2.5">المتبقي ($)</th>
+                <th class="p-2.5">نسبة المحقق %</th>
+                <th class="p-2.5 text-center">الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+        <h3 class="text-sm font-bold text-[#1B365D] mb-3">الرسم البياني: المطلوب مقابل المحقق شهرياً</h3>
+        <div class="relative h-72 w-full">
+          <canvas id="monthlyChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Branches Summary -->
+    <section id="tab-branches" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="branchCards"></div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-5 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="resetModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 class="text-base font-bold text-slate-900">استعادة البيانات الافتراضية؟</h3>
+      <p class="text-sm text-slate-600">سيتم مسح تعديلاتك الحالية والعودة إلى بيانات الإيجارات الأساسية لعام 2027.</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelReset" type="button" class="px-3.5 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">إلغاء</button>
+        <button id="confirmReset" type="button" class="px-3.5 py-2 text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer">نعم، استعادة</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+name: Rent Reminders (تذكير الإيجارات)
+
+on:
+  schedule:
+    # يعمل يومياً الساعة 06:00 UTC (الساعة 09:00 صباحاً بتوقيت دمشق)
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      test_send:
+        description: 'إرسال رسالة تجريبية الآن حتى خارج أيام التنبيه؟'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: جلب ملفات المشروع
+        uses: actions/checkout@v4
+
+      - name: تجهيز Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: فحص المواعيد وإرسال الإشعار
+        env:
+          REMIND_DAYS_BEFORE: '5'
+          TEST_SEND: ${{ github.event.inputs.test_send || 'false' }}
+          WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
+          WHATSAPP_API_KEY: ${{ secrets.WHATSAPP_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/send_reminders.py

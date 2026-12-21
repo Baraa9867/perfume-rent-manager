@@ -1,0 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+    body { font-family: 'Cairo', system-ui, -apple-system, sans-serif; }
+    .excel-cell:focus { outline: 2px solid #1e40af; outline-offset: -2px; background-color: #eff6ff; }
+    input[type="number"]::-webkit-inner-spin-button { opacity: 0.6; }

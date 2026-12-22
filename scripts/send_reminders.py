@@ -13,8 +13,47 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_FILE = BASE_DIR / "data" / "rents_2027.json"
 
 DAYS_BEFORE = int(os.environ.get("REMIND_DAYS_BEFORE", "5"))
-TEST_SEND = os.environ.get("TEST_SEND", "false").strip().lower() == "true"
+[22/12/2026 05:22] MaMy: on:
+  schedule:
+    # 10:00 صباحاً بتوقيت دمشق (UTC+3)
+    - cron: '0 7 * * *'
+    # 8:00 مساءً بتوقيت دمشق (UTC+3)
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+    inputs:
+      test_send:
+        description: 'إرسال رسالة تجريبية'
+        required: false
+        default: true
+        type: boolean
+[22/12/2026 05:32] MaMy: import calendar
+from datetime import datetime, timedelta, timezone
+import os
+import sys
 
+# توقيت دمشق (UTC+3)
+DAMASCUS_TZ = timezone(timedelta(hours=3))
+now = datetime.now(DAMASCUS_TZ)
+
+# حساب آخر يوم في الشهر الحالي
+last_day_of_month = calendar.monthrange(now.year, now.month)[1]
+days_left = last_day_of_month - now.day  # 0 يعني آخر يوم بالشهر، 6 يعني قبل 7 أيام
+
+# التحقق هل هو تشغيل تجريبي يدوي (test_send) أم تشغيل تلقائي
+is_test = os.getenv("TEST_SEND", "false").lower() == "true"
+
+# إذا لم يكن تشغيلاً تجريبياً، وتبقى أكثر من 6 أيام لنهاية الشهر -> أوقف الإرسال
+if not is_test and days_left > 6:
+  print(
+      f"اليوم {now.strftime('%Y-%m-%d')} — تبقى {days_left} يوم لنهاية الشهر."
+      " لن يتم الإرسال الآن."
+  )
+  sys.exit(0)
+
+print(
+    f"اليوم ضمن آخر 7 أيام من الشهر (تبقى {days_left + 1} يوم على الانتهاء)."
+    " جاري الإرسال..."
+)
 # WhatsApp (CallMeBot)
 WA_PHONE = os.environ.get("WHATSAPP_PHONE", "").strip()
 WA_API_KEY = os.environ.get("WHATSAPP_API_KEY", "").strip()

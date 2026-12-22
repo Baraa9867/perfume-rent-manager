@@ -1,4 +1,4 @@
-"""فحص مواعيد إيجارات أفرع العطور وإرسال إشعار تلقائي عبر WhatsApp (CallMeBot) أو Telegram."""
+"""فحص مواعيد إيجارات أفرع العطور وإرسال إشعار تلقائي عبر Telegram أو WhatsApp."""
 
 import calendar
 import datetime
@@ -9,17 +9,26 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-BASE_DIR = Path(file).resolve().parent.parent
-DATA_FILE = BASE_DIR / "data" / "rents_2027.json"
 
-DAYS_BEFORE = int(os.environ.get("REMIND_DAYS_BEFORE", "5"))
+def resolve_data_file() -> Path:
+    candidates = [
+        Path.cwd() / "data" / "rents_2027.json",
+        Path.cwd() / "بيانات" / "rents_2027.json",
+    ]
+    for p in candidates:
+        if p.exists():
+            return p
+    return candidates[0]
+
+
+DATA_FILE = resolve_data_file()
+
+DAYS_BEFORE = int(os.environ.get("REMIND_DAYS_BEFORE", "7").strip() or "7")
 TEST_SEND = os.environ.get("TEST_SEND", "false").strip().lower() == "true"
 
-# WhatsApp (CallMeBot)
 WA_PHONE = os.environ.get("WHATSAPP_PHONE", "").strip()
 WA_API_KEY = os.environ.get("WHATSAPP_API_KEY", "").strip()
 
-# Telegram (اختياري)
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 
@@ -30,17 +39,6 @@ def load_payments():
         return []
     with open(DATA_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
-
-
-def is_last_7_days_of_month(today: datetime.date) -> bool:
-    last_day = calendar.monthrange(today.year, today.month)[1]
-    days_left = last_day - today.day  # 0 يعني آخر يوم بالشهر، 6 يعني قبل 7 أيام
-    return days_left <= 6
-
-
-def is_end_of_month_window(today: datetime.date, days_before: int) -> bool:
-    last_day = calendar.monthrange(today.year, today.month)[1]
-    return (last_day - today.day) < days_before
 
 
 def parse_date(date_str: str):
@@ -92,22 +90,19 @@ def main():
     now_damascus = datetime.datetime.now(tz_damascus)
     today = now_damascus.date()
 
-    last_day_of_month = calendar.monthrange(today.year, today.month)[1]
-    days_left_in_month = last_day_of_month - today.day
+    last_day = calendar.monthrange(today.year, today.month)[1]
+    days_left_in_month = last_day - today.day  # 0 = آخر يوم، 6 = قبل 7 أيام
+    in_last_7_days = days_left_in_month <= 6
 
-    if not TEST_SEND and not is_last_7_days_of_month(today):
+    if not TEST_SEND and not in_last_7_days:
         print(
-            f"اليوم {today.isoformat()} — تبقى {days_left_in_month} يوم لنهاية الشهر. لن يتم الإرسال الآن."
+            f"[{today.isoformat()}] تبقى {days_left_in_month} يوم على نهاية الشهر (خارج آخر 7 أيام). لن يتم الإرسال."
         )
         return
 
-    print(
-        f"اليوم ضمن آخر 7 أيام من الشهر (تبقى {days_left_in_month + 1} يوم على الانتهاء). جاري الفحص..."
-    )
-
     payments = load_payments()
-
     upcoming_lines = []
+
     for p in payments:
         status = str(p.get("status", "")).strip()
         req_amt = float(p.get("required") or 0)
@@ -118,6 +113,7 @@ def main():
         due = parse_date(p.get("date", ""))
         if not due:
             continue
+
         days_until_due = (due - today).days
         if 0 <= days_until_due <= DAYS_BEFORE:
             rem = req_amt - ach_amt
@@ -126,43 +122,30 @@ def main():
                 f"• {p.get('branch')} | {due.isoformat()} (باقي {days_until_due} يوم) | {p.get('desc')} | المطلوب: {amt_txt}"
             )
 
-    eom_alert = is_end_of_month_window(today, DAYS_BEFORE)
-    if not TEST_SEND and not upcoming_lines and not eom_alert:
-        print(
-            f"[{today.isoformat()}] لا توجد استحقاقات قريبة خلال {DAYS_BEFORE} أيام ولسنا في نافذة نهاية الشهر."
-        )
-        return
-
-    parts = [f"تذكير إيجارات أفرع العطور ({today.isoformat()})"]
-    if TEST_SEND and not upcoming_lines and not eom_alert:
+    parts = [f"تذكير إيجارات أفرع العطور ({today.isoformat()} - {now_damascus.strftime('%H:%M')} دمشق)"]
+    if TEST_SEND:
         parts.append("رسالة تجريبية: الربط يعمل بنجاح!")
-    if eom_alert:
-        parts.append(
-            f"• تنبيه نهاية الشهر: تبقّى {days_left_in_month} يوم على نهاية الشهر الميلادي."
-        )
+    if in_last_7_days:
+        parts.append(f"• تنبيه نهاية الشهر: تبقّى {days_left_in_month} يوم على نهاية الشهر.")
     if upcoming_lines:
         parts.append("الدفعات/التجديدات القادمة:")
         parts.extend(upcoming_lines)
-    parts.append(
-        "بعد التسديد، حدّث الحالة إلى «تم التسديد» في data/rents_2027.json لإيقاف التذكير لهذه الدفعة."
-    )
+    parts.append("بعد التسديد، حدّث الحالة إلى «تم التسديد» في ملف البيانات لإيقاف التذكير.")
 
     message = "\n".join(parts)
     print(message)
 
     sent_any = False
-    if WA_PHONE and WA_API_KEY:
-        sent_any = send_whatsapp(message) or sent_any
     if BOT_TOKEN and CHAT_ID:
         sent_any = send_telegram(message) or sent_any
+    if WA_PHONE and WA_API_KEY:
+        sent_any = send_whatsapp(message) or sent_any
 
-    if not (WA_PHONE and WA_API_KEY) and not (BOT_TOKEN and CHAT_ID):
-        print(
-            "تنبيه: لم يتم ضبط مفاتيح WhatsApp أو Telegram في GitHub Secrets بعد — تم عرض الرسالة في السجل فقط."
-        )
+    if not (BOT_TOKEN and CHAT_ID) and not (WA_PHONE and WA_API_KEY):
+        print("تنبيه: لم يتم ضبط مفاتيح Telegram أو WhatsApp في GitHub Secrets.")
     elif not sent_any:
         sys.exit(1)
 
 
-if name == "main":
+if __name__ == "__main__":
     main()

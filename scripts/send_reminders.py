@@ -13,7 +13,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_FILE = BASE_DIR / "data" / "rents_2027.json"
 
 DAYS_BEFORE = int(os.environ.get("REMIND_DAYS_BEFORE", "5"))
-[22/12/2026 05:22] MaMy: on:
+ on:
   schedule:
     # 10:00 صباحاً بتوقيت دمشق (UTC+3)
     - cron: '0 7 * * *'
@@ -26,7 +26,7 @@ DAYS_BEFORE = int(os.environ.get("REMIND_DAYS_BEFORE", "5"))
         required: false
         default: true
         type: boolean
-[22/12/2026 05:32] MaMy: import calendar
+import calendar
 from datetime import datetime, timedelta, timezone
 import os
 import sys

@@ -1,15 +1,18 @@
 name: Rent Reminders (تذكير الإيجارات)
 
+
 on:
   schedule:
-    # يعمل يومياً الساعة 06:00 UTC (الساعة 09:00 صباحاً بتوقيت دمشق)
-    - cron: '0 6 * * *'
+    # 10:00 صباحاً بتوقيت دمشق (UTC+3)
+    - cron: '0 7 * * *'
+    # 8:00 مساءً بتوقيت دمشق (UTC+3)
+    - cron: '0 17 * * *'
   workflow_dispatch:
     inputs:
       test_send:
-        description: 'إرسال رسالة تجريبية الآن حتى خارج أيام التنبيه؟'
+        description: 'إرسال رسالة تجريبية'
         required: false
-        default: false
+        default: true
         type: boolean
 
 jobs:

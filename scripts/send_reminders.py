@@ -118,7 +118,7 @@ def main():
         due = parse_date(p.get("date", ""))
         if not due:
             continue
-         days_until_due = (due - today).days
+        days_until_due = (due - today).days
         if 0 <= days_until_due <= DAYS_BEFORE:
             rem = req_amt - ach_amt
             amt_txt = f"${rem:,.0f}" if req_amt > 0 else "تحديد المبلغ عند التجديد"

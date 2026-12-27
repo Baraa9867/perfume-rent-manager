@@ -6,6 +6,7 @@
   <title>إكسل تفاعلي — إدارة وتحليل إيجارات أفرع العطور 2027</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
@@ -13,18 +14,31 @@
   <header class="bg-[#1B365D] text-white shadow-md">
     <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">نظام إدارة وتحليل إيجارات أفرع العطور — 2027</h1>
-        <p class="text-xs sm:text-sm text-slate-200 mt-0.5">جدول تفاعلي مباشر: عدّل أي رقم أو اضغط «تم التسديد» للتحديث الفوري</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">نظام إدارة وتحليل إيجارات أفرع العطور — 2027</h1>
+          <span id="modeBadge" class="text-[11px] font-bold bg-amber-400 text-slate-900 px-2.5 py-0.5 rounded-full">
+            وضع العرض فقط
+          </span>
+        </div>
+        <p id="modeSubtitle" class="text-xs sm:text-sm text-slate-200 mt-0.5">
+          عرض مباشر للبيانات الرسمية (للقراءة فقط — التعديل متاح للمحررين المصرّح لهم فقط)
+        </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button id="btnAddRow" type="button" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg shadow transition cursor-pointer">
+        <button id="btnAddRow" type="button" class="edit-only hidden bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg shadow transition cursor-pointer">
           + إضافة دفعة
+        </button>
+        <button id="btnExportJson" type="button" class="edit-only hidden bg-indigo-500 hover:bg-indigo-600 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg shadow transition cursor-pointer">
+          تنزيل JSON للنشر
         </button>
         <button id="btnExportCsv" type="button" class="bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg shadow transition cursor-pointer">
           تصدير CSV
         </button>
-        <button id="btnReset" type="button" class="bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition cursor-pointer">
+        <button id="btnReset" type="button" class="edit-only hidden bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition cursor-pointer">
           استعادة الافتراضي
+        </button>
+        <button id="btnToggleOwner" type="button" class="bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs sm:text-sm font-bold px-3 py-2 rounded-lg transition cursor-pointer">
+          دخول المحرر
         </button>
       </div>
     </div>
@@ -60,7 +74,7 @@
     <!-- Sheet Tabs -->
     <nav class="flex flex-wrap gap-2 border-b border-slate-300 pb-2" aria-label="أوراق العمل">
       <button type="button" data-tab="payments" class="tab-btn px-4 py-2 rounded-t-lg text-sm font-bold bg-[#1B365D] text-white shadow-sm cursor-pointer">
-        جدول الدفعات (تعديل مباشر)
+        جدول الدفعات
       </button>
       <button type="button" data-tab="monthly" class="tab-btn px-4 py-2 rounded-t-lg text-sm font-bold bg-white text-slate-600 hover:bg-slate-200 border border-slate-200 cursor-pointer">
         التحليل الشهري والنسب
@@ -70,7 +84,7 @@
       </button>
     </nav>
 
-    <!-- Tab 1: Payments Editable Grid -->
+    <!-- Tab 1: Payments Grid -->
     <section id="tab-payments" class="tab-panel bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-3 sm:p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
@@ -99,7 +113,7 @@
             <option value="12">ديسمبر (12)</option>
           </select>
         </div>
-        <span class="text-xs text-slate-500">تُحفظ تعديلاتك تلقائياً في المتصفح</span>
+        <span id="dataHint" class="text-xs text-slate-500">عرض للبيانات الرسمية المعتمدة فقط (غير قابل للتعديل)</span>
       </div>
 
       <div class="overflow-x-auto">
@@ -115,7 +129,7 @@
               <th class="p-2.5 border-l border-slate-600">نسبة التحقيق</th>
               <th class="p-2.5 border-l border-slate-600">الحالة</th>
               <th class="p-2.5 border-l border-slate-600">ملاحظات</th>
-              <th class="p-2.5 text-center">إجراء سريع</th>
+              <th class="edit-only hidden p-2.5 text-center">إجراء سريع</th>
             </tr>
           </thead>
           <tbody id="paymentsBody" class="divide-y divide-slate-200"></tbody>
@@ -126,7 +140,7 @@
               <td id="footAch" class="p-2.5 font-extrabold text-emerald-700">$0</td>
               <td id="footRem" class="p-2.5 font-extrabold text-rose-700">$0</td>
               <td id="footPct" class="p-2.5 font-extrabold text-sky-800">0.0%</td>
-              <td colspan="3" class="p-2.5"></td>
+              <td id="footTrailing" colspan="2" class="p-2.5"></td>
             </tr>
           </tfoot>
         </table>
@@ -174,11 +188,38 @@
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 left-5 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
 
-  <!-- Reset Confirmation Modal -->
+  <!-- Login Modal (Supabase Auth or Local Owner Fallback) -->
+  <div id="ownerModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 id="loginModalTitle" class="text-base font-bold text-[#1B365D]">دخول المحرر (التعديل)</h3>
+      <p id="loginModalDesc" class="text-xs text-slate-600 leading-relaxed">
+        أدخل بيانات حساب المحرر لحفظ التعديلات مباشرةً في قاعدة البيانات ليظهر التحديث فوراً للمدير.
+      </p>
+
+      <!-- Supabase Email + Password fields -->
+      <div id="supabaseAuthFields" class="space-y-3 hidden">
+        <input id="authEmailInput" type="email" placeholder="البريد الإلكتروني" autocomplete="username" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        <input id="authPasswordInput" type="password" placeholder="كلمة المرور" autocomplete="current-password" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+      </div>
+
+      <!-- Local Fallback PIN field -->
+      <div id="localPinFields" class="space-y-3">
+        <input id="ownerPinInput" type="password" placeholder="أدخل كلمة المرور" autocomplete="off" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+      </div>
+
+      <div id="ownerPinError" class="text-xs text-rose-600 font-semibold hidden"></div>
+      <div class="flex justify-end gap-2">
+        <button id="cancelOwner" type="button" class="px-3.5 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">إلغاء</button>
+        <button id="confirmOwner" type="button" class="px-3.5 py-2 text-sm font-bold text-white bg-[#1B365D] hover:bg-slate-800 rounded-lg cursor-pointer">دخول</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal (Local Fallback Mode only) -->
   <div id="resetModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
     <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl space-y-4">
-      <h3 class="text-base font-bold text-slate-900">استعادة البيانات الافتراضية؟</h3>
-      <p class="text-sm text-slate-600">سيتم مسح تعديلاتك الحالية والعودة إلى بيانات الإيجارات الأساسية لعام 2027.</p>
+      <h3 class="text-base font-bold text-slate-900">استعادة البيانات الرسمية؟</h3>
+      <p class="text-sm text-slate-600">سيتم مسح تعديلاتك المؤقتة في هذا المتصفح والعودة إلى آخر بيانات رسمية منشورة في <code>data/rents_2027.json</code>.</p>
       <div class="flex justify-end gap-2">
         <button id="cancelReset" type="button" class="px-3.5 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer">إلغاء</button>
         <button id="confirmReset" type="button" class="px-3.5 py-2 text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer">نعم، استعادة</button>
@@ -186,6 +227,7 @@
     </div>
   </div>
 
+  <script src="js/config.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

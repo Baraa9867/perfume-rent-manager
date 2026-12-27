@@ -1,19 +1,20 @@
 name: Rent Reminders (تذكير الإيجارات)
 
-
 on:
   schedule:
-    # 10:00 صباحاً بتوقيت دمشق (UTC+3)
-    - cron: '0 7 * * *'
-    # 8:00 مساءً بتوقيت دمشق (UTC+3)
-    - cron: '0 17 * * *'
+    # يعمل يومياً الساعة 06:00 UTC (الساعة 09:00 صباحاً بتوقيت دمشق)
+    - cron: '0 6 * * *'
   workflow_dispatch:
     inputs:
       test_send:
-        description: 'إرسال رسالة تجريبية'
+        description: 'إرسال رسالة تجريبية الآن حتى خارج أيام التنبيه؟'
         required: false
-        default: true
+        default: false
         type: boolean
+
+concurrency:
+  group: rent-reminders
+  cancel-in-progress: false
 
 jobs:
   remind:
@@ -31,6 +32,8 @@ jobs:
         env:
           REMIND_DAYS_BEFORE: '5'
           TEST_SEND: ${{ github.event.inputs.test_send || 'false' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
           WHATSAPP_API_KEY: ${{ secrets.WHATSAPP_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
